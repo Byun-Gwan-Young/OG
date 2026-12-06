@@ -49,9 +49,10 @@ from fastmcp.client.transports import PythonStdioTransport
 BASE_DIR = Path(__file__).resolve().parent
 GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 DEFAULT_MODEL = os.environ.get("LLM_MODEL", "").strip() or "gemini-3.8-flash"
-THINKING_LEVEL = os.environ.get(
-    "OFFICEGENIE_THINKING_LEVEL", "low"
-)  # low | medium | high
+# Gemini 생각 수준(OpenAI 호환 reasoning_effort). none | minimal | low | medium | high.
+# 3.8 Flash 기본값(medium)은 툴을 여러 번 부르면 응답 시간 제한을 넘길 수 있어 low로 보낸다.
+THINKING_LEVEL = os.environ.get("OFFICEGENIE_THINKING_LEVEL", "low").strip().lower()
+REASONING_EFFORTS = {"none", "minimal", "low", "medium", "high"}
 MAX_INPUT_CHARS = 500
 MAX_TOOL_ROUNDS = 6
 KST = timezone(timedelta(hours=9))
@@ -559,6 +560,8 @@ class OfficeGenieAgent:
             "tools": tools,
             "tool_choice": "auto",
         }
+        if THINKING_LEVEL in REASONING_EFFORTS:
+            payload["reasoning_effort"] = THINKING_LEVEL
 
         def send_request() -> dict:
             request = urllib.request.Request(
