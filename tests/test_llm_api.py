@@ -172,6 +172,7 @@ def test_chat_completion_uses_server_auth_and_maps_tool_calls(monkeypatch):
         assert seen["authorization"] == f"Bearer {test_credential}"
         assert seen["timeout"] > 0
         assert seen["payload"]["model"] == DEFAULT_MODEL
+        assert seen["payload"]["reasoning_effort"] == "low"
         assert seen["payload"]["messages"] == [
             {"role": "system", "content": "시스템 안내"},
             {"role": "user", "content": "식대 기준을 알려줘"},

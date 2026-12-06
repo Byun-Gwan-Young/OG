@@ -430,6 +430,7 @@ python scripts/deploy_check.py https://officegenie.example.com https://mcp.offic
 | `LLM_BASE_URL` | (필수) | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `LLM_MODEL` | `gemini-3.8-flash` | 쓸 Gemini 모델 이름 |
 | `OFFICEGENIE_LLM_TIMEOUT` | `30` | LLM 응답 대기 시간(초) |
+| `OFFICEGENIE_THINKING_LEVEL` | `low` | Gemini 생각 수준(`none`·`minimal`·`low`·`medium`·`high`). 높을수록 느려 시간 초과가 날 수 있음 |
 | `DATABASE_URL` | (없으면 `./officegenie.db`) | PostgreSQL(Neon) 주소. 비밀 정보. 운영 모드에서는 필수 |
 | `OFFICEGENIE_ENV` | (없음) | `production`이면 `DATABASE_URL` 필수(없거나 SQLite면 시작 실패) |
 | `OFFICEGENIE_MCP_PUBLIC_URL` | (없음) | 사원에게 안내할 원격 MCP 공개 주소(예: `https://mcp.officegenie.example.com`) |

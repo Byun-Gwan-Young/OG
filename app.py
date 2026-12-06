@@ -604,7 +604,7 @@ def _render_chat_panel(company_id: str, employee_id: str) -> None:
             elif st.session_state.get("chat_error"):
                 with st.container(key="chat_error_state"):
                     st.markdown(
-                        "<div class='chat-error-title'>비품 정보를 불러오지 못했어요.</div>"
+                        "<div class='chat-error-title'>답변을 불러오지 못했어요.</div>"
                         "<div class='chat-error-copy'>잠시 후 다시 시도해 주세요.</div>",
                         unsafe_allow_html=True,
                     )
