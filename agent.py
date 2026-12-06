@@ -1,5 +1,5 @@
 """
-오피스지니 에이전트: Jitda LLM API + MCP(stdio) 연결 모듈
+오피스지니 에이전트: LLM API(Gemini, OpenAI 호환) + MCP(stdio) 연결 모듈
 ==================================================
 
 app.py(Streamlit)는 이 파일의 두 클래스만 사용한다.
@@ -24,6 +24,8 @@ app.py(Streamlit)는 이 파일의 두 클래스만 사용한다.
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import concurrent.futures
 import copy
 import json
@@ -45,7 +47,8 @@ from fastmcp import Client
 from fastmcp.client.transports import PythonStdioTransport
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_MODEL = "jitda-chat"
+GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+DEFAULT_MODEL = os.environ.get("LLM_MODEL", "").strip() or "gemini-3.8-flash"
 THINKING_LEVEL = os.environ.get(
     "OFFICEGENIE_THINKING_LEVEL", "low"
 )  # low | medium | high
@@ -96,6 +99,19 @@ def _provider_error_message(response_body: bytes, secret: str | None) -> str:
     return _redact_api_secret(message, secret)
 
 
+def _thought_signature_from_tool_call(tool_call: dict) -> bytes | None:
+    """Gemini OpenAI 호환 응답의 tool_calls[].extra_content.google.thought_signature."""
+    extra = tool_call.get("extra_content")
+    google = extra.get("google") if isinstance(extra, dict) else None
+    raw = google.get("thought_signature") if isinstance(google, dict) else None
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        return base64.b64decode(raw, validate=True)
+    except (ValueError, binascii.Error):
+        return None
+
+
 def _openai_messages(contents: list, system: str) -> list[dict]:
     """Convert the existing Gemini-style session history to OpenAI chat messages."""
     messages: list[dict] = []
@@ -119,16 +135,25 @@ def _openai_messages(contents: list, system: str) -> list[dict]:
                 call_id = (
                     getattr(function_call, "id", None) or f"call_{len(tool_calls)}"
                 )
-                tool_calls.append(
-                    {
-                        "id": call_id,
-                        "type": "function",
-                        "function": {
-                            "name": getattr(function_call, "name", ""),
-                            "arguments": json.dumps(dict(args), ensure_ascii=False),
-                        },
+                tool_call = {
+                    "id": call_id,
+                    "type": "function",
+                    "function": {
+                        "name": getattr(function_call, "name", ""),
+                        "arguments": json.dumps(dict(args), ensure_ascii=False),
+                    },
+                }
+                signature = getattr(part, "thought_signature", None)
+                if signature:
+                    # Gemini 3는 툴 호출 턴의 생각 서명을 그대로 돌려받아야 한다.
+                    tool_call["extra_content"] = {
+                        "google": {
+                            "thought_signature": base64.b64encode(signature).decode(
+                                "ascii"
+                            )
+                        }
                     }
-                )
+                tool_calls.append(tool_call)
 
             function_response = getattr(part, "function_response", None)
             if function_response:
@@ -284,9 +309,16 @@ class OfficeGenieAgent:
             self._env.pop(credential_name, None)
         if data_root:
             self._env["OFFICEGENIE_DATA_ROOT"] = str(data_root)
-        self._api_key = api_key or os.environ.get("LLM_API_KEY")
-        self.base_url = (base_url or os.environ.get("LLM_BASE_URL", "")).strip()
-        self._llm = llm  # 테스트용 주입. None이면 서버 측 Jitda API 사용
+        # Gemini 키는 LLM_API_KEY 또는 GEMINI_API_KEY 중 하나로 받는다.
+        self._api_key = (
+            api_key
+            or os.environ.get("LLM_API_KEY")
+            or os.environ.get("GEMINI_API_KEY")
+        )
+        self.base_url = (
+            base_url or os.environ.get("LLM_BASE_URL", "") or GEMINI_OPENAI_BASE_URL
+        ).strip()
+        self._llm = llm  # 테스트용 주입. None이면 서버 측 LLM API(Gemini) 사용
         self._client: Client | None = None
         self._server_stamp: tuple | None = None
         self._tool_decls: list[dict] | None = None
@@ -554,14 +586,14 @@ class OfficeGenieAgent:
                     detail = "request timed out"
                 else:
                     detail = f"connection failed ({type(reason).__name__})"
-                raise RuntimeError(f"Jitda LLM API {detail}.") from None
+                raise RuntimeError(f"LLM API {detail}.") from None
 
             try:
                 data = json.loads(response_body.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError):
-                raise RuntimeError("Jitda LLM API returned invalid JSON.") from None
+                raise RuntimeError("LLM API returned invalid JSON.") from None
             if not isinstance(data, dict):
-                raise RuntimeError("Jitda LLM API returned an invalid response.")
+                raise RuntimeError("LLM API returned an invalid response.")
             return data
 
         data = await asyncio.wait_for(
@@ -571,10 +603,10 @@ class OfficeGenieAgent:
             assistant_message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError):
             raise RuntimeError(
-                "Jitda LLM API response is missing choices[0].message."
+                "LLM API response is missing choices[0].message."
             ) from None
         if not isinstance(assistant_message, dict):
-            raise RuntimeError("Jitda LLM API returned an invalid assistant message.")
+            raise RuntimeError("LLM API returned an invalid assistant message.")
 
         response_text = assistant_message.get("content")
         if isinstance(response_text, list):
@@ -598,22 +630,20 @@ class OfficeGenieAgent:
                 args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
             except json.JSONDecodeError:
                 raise RuntimeError(
-                    "Jitda LLM API returned invalid tool arguments."
+                    "LLM API returned invalid tool arguments."
                 ) from None
             if not isinstance(args, dict):
-                raise RuntimeError("Jitda LLM API tool arguments must be an object.")
+                raise RuntimeError("LLM API tool arguments must be an object.")
             call_id = tool_call.get("id") or f"call_{index}"
             name = str(function.get("name") or "")
             parsed_calls.append(SimpleNamespace(id=call_id, name=name, args=args))
-            response_parts.append(
-                types.Part(
-                    function_call=types.FunctionCall(
-                        id=call_id,
-                        name=name,
-                        args=args,
-                    )
-                )
+            part = types.Part(
+                function_call=types.FunctionCall(id=call_id, name=name, args=args)
             )
+            signature = _thought_signature_from_tool_call(tool_call)
+            if signature:
+                part.thought_signature = signature
+            response_parts.append(part)
 
         model_content = types.Content(role="model", parts=response_parts)
         return SimpleNamespace(

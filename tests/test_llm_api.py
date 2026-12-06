@@ -1,5 +1,6 @@
-"""Jitda OpenAI-compatible API adapter tests; never make an external request."""
+"""LLM(Gemini OpenAI 호환) API 어댑터 테스트. 외부 요청은 보내지 않는다."""
 
+import base64
 import io
 import json
 import urllib.error
@@ -7,7 +8,12 @@ import urllib.request
 
 from google.genai import types
 
-from agent import DEFAULT_MODEL, OfficeGenieAgent, _openai_messages
+from agent import (
+    DEFAULT_MODEL,
+    GEMINI_OPENAI_BASE_URL,
+    OfficeGenieAgent,
+    _openai_messages,
+)
 
 
 class FakeResponse:
@@ -24,8 +30,65 @@ class FakeResponse:
         return self.body
 
 
-def test_default_model_is_jitda_chat():
-    assert DEFAULT_MODEL == "jitda-chat"
+def test_default_model_is_gemini():
+    assert DEFAULT_MODEL.startswith("gemini")
+
+
+def test_gemini_key_and_default_base_url(monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-credential")
+    agent = OfficeGenieAgent()
+    try:
+        assert agent._api_key == "gemini-test-credential"
+        assert agent.base_url == GEMINI_OPENAI_BASE_URL
+        assert "GEMINI_API_KEY" not in agent._env
+    finally:
+        agent.close()
+
+
+def test_thought_signature_round_trip(monkeypatch):
+    signature = base64.b64encode(b"sig-bytes").decode("ascii")
+    seen = []
+
+    def fake_urlopen(request, timeout):
+        seen.append(json.loads(request.data.decode("utf-8")))
+        return FakeResponse(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "search_policy",
+                                        "arguments": "{\"query\": \"식대\"}",
+                                    },
+                                    "extra_content": {
+                                        "google": {"thought_signature": signature}
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ]
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    agent = OfficeGenieAgent(api_key="k", base_url="https://llm.example.test/v1")
+    try:
+        response = agent._run(agent._generate([], "s", []))
+        model_content = response.candidates[0].content
+        messages = _openai_messages([model_content], "")
+        sent = messages[0]["tool_calls"][0]
+        assert sent["extra_content"]["google"]["thought_signature"] == signature
+    finally:
+        agent.close()
 
 
 def test_llm_credentials_are_not_forwarded_to_mcp_process(monkeypatch):
@@ -108,7 +171,7 @@ def test_chat_completion_uses_server_auth_and_maps_tool_calls(monkeypatch):
         assert seen["url"] == "https://llm.example.test/v1/chat/completions"
         assert seen["authorization"] == f"Bearer {test_credential}"
         assert seen["timeout"] > 0
-        assert seen["payload"]["model"] == "jitda-chat"
+        assert seen["payload"]["model"] == DEFAULT_MODEL
         assert seen["payload"]["messages"] == [
             {"role": "system", "content": "시스템 안내"},
             {"role": "user", "content": "식대 기준을 알려줘"},

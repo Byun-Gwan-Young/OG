@@ -122,7 +122,7 @@ python -m pytest -q        # API 키 없이 실행, 임시 SQLite 사용
 
 ```bash
 LLM_API_KEY=발급받은 키
-LLM_BASE_URL=https://.../v1      # Jitda 설정 화면의 API 주소
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai   # Gemini OpenAI 호환 주소
 ```
 
 ## 3. 데이터베이스 준비 (Neon PostgreSQL)
@@ -320,7 +320,7 @@ nano .env.production      # 값을 채우고 Ctrl+O, Enter, Ctrl+X
 | 키 | 값 |
 |---|---|
 | `DATABASE_URL` | Neon **main** 브랜치 연결 주소 |
-| `LLM_API_KEY`, `LLM_BASE_URL` | Jitda 키와 주소 |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Gemini 키, 주소, 모델 |
 | `OFFICEGENIE_SIGNUP_CODE` | 회사 등록 가입 코드(비우면 누구나 등록) |
 | `WEB_DOMAIN`, `MCP_DOMAIN` | 5)의 두 도메인(`https://` 없이) |
 | `OFFICEGENIE_MCP_PUBLIC_URL` | `https://<MCP_DOMAIN>` |
@@ -426,8 +426,9 @@ python scripts/deploy_check.py https://officegenie.example.com https://mcp.offic
 
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
-| `LLM_API_KEY` | (필수) | Jitda LLM API 키 |
-| `LLM_BASE_URL` | (필수) | Jitda API 주소 (`/v1`로 끝나는 주소) |
+| `LLM_API_KEY` | (필수) | Gemini API 키 (Google AI Studio에서 발급, `GEMINI_API_KEY`로 넣어도 됨) |
+| `LLM_BASE_URL` | (필수) | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `LLM_MODEL` | `gemini-3.8-flash` | 쓸 Gemini 모델 이름 |
 | `OFFICEGENIE_LLM_TIMEOUT` | `30` | LLM 응답 대기 시간(초) |
 | `DATABASE_URL` | (없으면 `./officegenie.db`) | PostgreSQL(Neon) 주소. 비밀 정보. 운영 모드에서는 필수 |
 | `OFFICEGENIE_ENV` | (없음) | `production`이면 `DATABASE_URL` 필수(없거나 SQLite면 시작 실패) |

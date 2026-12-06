@@ -9,7 +9,7 @@ flowchart LR
     E([👩‍💼 직원 · 🏢 회사 관리자 브라우저 / 설치형 웹 앱]) -->|"회사 코드 + 아이디 + 비밀번호<br/>이후 og_session 쿠키"| UI[Streamlit<br/>app.py]
     E -.->|"manifest · sw.js · offline.html<br/>(pwa_setup.py가 static에 넣음)"| PW[/Streamlit 정적 파일/]
     UI -->|"chat.send()"| AG[에이전트<br/>agent.py]
-    AG <-->|function calling| LLM[(Jitda<br/>LLM API)]
+    AG <-->|function calling| LLM[(Gemini<br/>API)]
     AG <==>|MCP · stdio| SV[MCP 툴<br/>mcp_server.py]
     A([🤖 AI 앱 사용자]) -->|"MCP · HTTP + 개인 토큰<br/>(사원이 홈에서 발급)"| RS[원격 서버<br/>remote_server.py]
     RS --> SV
@@ -267,7 +267,7 @@ python -m pytest -q --pg-all                         # PostgreSQL에서도 전�
 |---|---|---|
 | `test_tools.py` | 28 | 규정 검색, 장소, 인수인계서, 권한 차단, 비품 화이트리스트 · 수량 한도, 다기업 |
 | `test_agent.py` | 14 | 실제 MCP 서버 + 가짜 LLM: 사번 위조 무시, 확인 절차, 입력 검증, 장애 대응, LLM에 보이는 툴 6개 |
-| `test_jitda_llm.py` | 5 | Jitda API 연동 형식, 키 비노출 (외부 요청 없음) |
+| `test_llm_api.py` | 7 | Gemini(OpenAI 호환) API 연동 형식, 생각 서명 보존, 키 비노출 (외부 요청 없음) |
 | `test_remote.py` | 8 | 원격 서버(DB 토큰): 잘못된 토큰 거부, 토큰별 신원 분리, 실행 중 발급·폐기 즉시 반영, tokens.json 미사용, 프록시 헤더 https 주소, 2단계 신청, 웹·원격 동시 발급 번호 중복 없음 |
 | `test_mcp_tokens.py` | 12 | 발급한 토큰만 통과, 폐기 즉시 거부, DB에 원문 없음, 1인 3개 제한, 다른 사원 토큰 폐기 불가, 비활성 계정 거부, 감사 로그, 운영 모드 DATABASE_URL 없으면 시작 실패, preflight PWA 경고 |
 | `test_mcp_connect.py` | 9 | AI 앱 연결 카드: 발급 원문 한 번만·폐기, 안내 명령에 공개 MCP 주소, 관리자 현황·강제 폐기(같은 회사만), 미리보기에서 발급·폐기 불가, LLM 툴 아님 |

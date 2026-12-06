@@ -1,10 +1,10 @@
 # 오피스지니 (OfficeGenie) — Claude Code 작업 기준
 
-중소기업 신규 입사자용 온보딩 에이전트. Jitda LLM API(jitda-chat, OpenAI-compatible) + FastMCP(stdio) + Streamlit + 회사별 JSON 5종.
+중소기업 신규 입사자용 온보딩 에이전트. Gemini API(OpenAI 호환 엔드포인트) + FastMCP(stdio) + Streamlit + 회사별 JSON 5종.
 
 ## 파일과 담당
 - `mcp_server.py` — MCP 툴 (테크 리드). LLM용 6개(`get_my_tickets` 포함) + `ui_` 접두사 UI 전용(로그인·세션·등록·홈·공지·자료실·비품·티켓 확정·`ui_admin_*`)
-- `agent.py` — Jitda LLM API ↔ MCP 연결, 세션 값 주입 (테크 리드)
+- `agent.py` — LLM API(Gemini) ↔ MCP 연결, 세션 값 주입 (테크 리드)
 - `app.py` — Streamlit UI (UI 담당). `agent.py`만 import한다. 메뉴형 화면, 현재 메뉴는 `?page=`와 동기화(신원·권한은 세션과 서버가 정함)
 - `storage.py` — DB 저장소 (SQLAlchemy Core, PostgreSQL(Neon)/SQLite). 서버의 모든 데이터 접근은 여기로만. 회사 코드·계정(`accounts`)·감사 로그(`audit_log`)·원격 MCP 토큰(`mcp_tokens`)도 여기
 - `company_data.py` — 회사 문서 5종 검증·업로드 해석·변경 비교 (파일·DB 접근 없음). import_company.py와 관리자 업로드가 같이 씀
@@ -62,9 +62,9 @@
 - EC2 서버: `bash deploy/setup_server.sh`(처음 한 번), `bash deploy/deploy.sh`(업데이트), `bash deploy/logs.sh [web|mcp|caddy]`, `bash deploy/stop.sh`
 - 배포 점검(내 PC): `python scripts/warmup.py <웹주소> <MCP주소>`, `python scripts/deploy_check.py <웹주소> <MCP주소>`
 
-## Jitda API 보안 및 호환 규칙
-- API 키는 서버의 `LLM_API_KEY`에서 읽고 브라우저로 전달하지 않는다.
-- 기본 주소는 `LLM_BASE_URL`, 모델은 `jitda-chat`을 사용한다.
+## LLM(Gemini) API 보안 및 호환 규칙
+- API 키는 서버의 `LLM_API_KEY`(또는 `GEMINI_API_KEY`)에서 읽고 브라우저로 전달하지 않는다.
+- 기본 주소는 `LLM_BASE_URL`(비우면 `https://generativelanguage.googleapis.com/v1beta/openai`), 모델은 `LLM_MODEL`(기본 `gemini-3.8-flash`).
 - OpenAI-compatible `/chat/completions`의 도구 호출과 응답 형식을 유지한다.
+- 툴 호출의 생각 서명(`tool_calls[].extra_content.google.thought_signature`)은 다음 요청에 그대로 돌려보낸다.
 - FunctionResponse에는 id와 name을 모두 넣는다.
-

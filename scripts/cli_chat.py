@@ -1,4 +1,4 @@
-"""터미널에서 Jitda LLM 연동을 바로 확인하는 테스트용 채팅 (UI 없이).
+"""터미널에서 Gemini LLM 연동을 바로 확인하는 테스트용 채팅 (UI 없이).
 
 실행: LLM_API_KEY=... LLM_BASE_URL=... python scripts/cli_chat.py [company_id] [employee_id]
 예시: python scripts/cli_chat.py bridgesoft EMP001
