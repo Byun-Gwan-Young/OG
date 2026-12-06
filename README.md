@@ -79,7 +79,7 @@ PC에서는 상단 메뉴, 휴대폰에서는 하단 탭바로 바뀌고, **홈 
  │     └─ officegenie-mcp  → remote_server.py ────────────┤       │
  │                                         mcp_server.py (MCP 툴) │
  └──────────────────────────────────────────────┬────────────────┘
-                     Jitda LLM API (jitda-chat) │ storage.py
+                  Gemini API (OpenAI 호환) │ storage.py
                                                 ▼
                                        Neon PostgreSQL
 ```

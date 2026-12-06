@@ -10,7 +10,7 @@
 
 | 객체 | 만드는 곳 | 개수 | 역할 |
 |---|---|---|---|
-| `OfficeGenieAgent` | `@st.cache_resource` | 앱 전체 1개 | MCP 서버 연결, Jitda LLM API 클라이언트 |
+| `OfficeGenieAgent` | `@st.cache_resource` | 앱 전체 1개 | MCP 서버 연결, LLM API(Gemini) 클라이언트 |
 | `ChatSession` | `st.session_state` | 사용자 세션마다 1개 | 대화 기록, 선택한 회사·사번, 확인 대기 티켓 |
 
 ```python
@@ -388,10 +388,10 @@ if chat.pending_ticket:
 ```bash
 pip install -r requirements.txt
 export LLM_API_KEY=...             # 서버 환경에 안전하게 설정
-export LLM_BASE_URL=...            # Jitda OpenAI-compatible 기본 주소
+export LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai   # Gemini OpenAI 호환 주소
 streamlit run app.py
 ```
 
-기본 요청 모델은 `jitda-chat`이며 `/chat/completions` 호환 API를 사용한다. UI는 API 키를 브라우저로 보내지 않는다.
+기본 요청 모델은 `LLM_MODEL`(기본 `gemini-3.8-flash`)이며 `/chat/completions` 호환 API를 사용한다. UI는 API 키를 브라우저로 보내지 않는다.
 
 시연 후 티켓 데이터 초기화: `python scripts/import_company.py --all --reset-tickets` (seed 티켓으로 교체. 처음 가져온 DB라면 REQ-004부터, 이미 더 큰 번호를 쓴 적이 있으면 그다음 번호부터 생성됨)
